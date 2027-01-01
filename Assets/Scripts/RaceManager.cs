@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,6 +12,8 @@ public class RaceManager : MonoBehaviour
     public CarController car;
     public CameraFollow cameraFollow;
     public Transform startPoint;
+    public GhostRecorder ghostRecorder;
+    public GhostPlayer ghostPlayer;
     public float fallHeight = -5f;  // en dessous, la voiture est tombée
 
     [Header("Checkpoints dans l'ordre, l'arrivée en dernier")]
@@ -30,6 +33,9 @@ public class RaceManager : MonoBehaviour
         // On cherche tous les obstacles de la scène une seule fois
         obstacles = FindObjectsByType<ResettableObstacle>(FindObjectsSortMode.None);
 
+        LoadRecord();
+        ghostPlayer.Hide();
+
         PlaceCarAtStart();
         StartCoroutine(CountdownRoutine());
     }
@@ -39,6 +45,7 @@ public class RaceManager : MonoBehaviour
         if (state == RaceState.Racing)
         {
             raceTime += Time.deltaTime;
+            ghostPlayer.MoveTo(raceTime);
 
             if (RespawnPressed() || car.transform.position.y < fallHeight)
             {
@@ -74,6 +81,9 @@ public class RaceManager : MonoBehaviour
         nextCheckpoint = 0;
         state = RaceState.Racing;
         car.canDrive = true;
+
+        ghostRecorder.StartRecording();
+        ghostPlayer.Show();
         Debug.Log("GO !");
     }
 
@@ -156,11 +166,44 @@ public class RaceManager : MonoBehaviour
         state = RaceState.Finished;
         car.canDrive = false;
         Debug.Log("Arrivée ! Temps : " + raceTime.ToString("F2") + " s");
+        List<GhostFrame> frames = ghostRecorder.StopRecording();
+        ghostPlayer.Hide();
 
         if (bestTime == 0f || raceTime < bestTime)
         {
-            bestTime = raceTime;
             Debug.Log("Nouveau record !");
+            SaveRecord(frames);
         }
+    }
+
+    void SaveRecord(List<GhostFrame> frames)
+    {
+        bestTime = raceTime;
+        ghostPlayer.SetFrames(frames);
+
+        GhostData data = new GhostData();
+        data.bestTime = bestTime;
+        data.frames = frames;
+        SaveSystem.Save(data);
+    }
+
+    void LoadRecord()
+    {
+        GhostData data = SaveSystem.Load();
+        if (data == null) return;
+
+        bestTime = data.bestTime;
+        ghostPlayer.SetFrames(data.frames);
+    }
+
+    // Clic droit sur le composant dans l'Inspector pour lancer cette fonction.
+    // À utiliser si on modifie le circuit : l'ancien record n'a plus de sens.
+    [ContextMenu("Effacer le record")]
+    void DeleteRecord()
+    {
+        SaveSystem.Delete();
+        bestTime = 0f;
+        ghostPlayer.SetFrames(null);
+        ghostPlayer.Hide();
     }
 }

@@ -21,7 +21,12 @@ public class CarController : MonoBehaviour
     public float gripChangeSpeed = 12f; // vitesse de passage d'une adhérence à l'autre
     public float extraGravity = 10f;    // pour retomber plus vite après un saut
 
-    [Header("Roues (visuel seulement)")]
+    [Header("Suspension")]
+    public float springForce = 150f;    // force des ressorts
+    public float springDamping = 20f;   // empêche la voiture de rebondir
+    public float springLength = 0.13f;  // longueur du ressort sous la roue
+
+    [Header("Roues")]
     public Transform wheelFrontLeft;
     public Transform wheelFrontRight;
     public Transform wheelRearLeft;
@@ -65,7 +70,7 @@ public class CarController : MonoBehaviour
         // Vitesse de la voiture vers l'avant (négative en marche arrière)
         forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);
 
-        CheckGround();
+        ApplySuspension();
         rb.AddForce(Vector3.down * extraGravity, ForceMode.Acceleration);
 
         // En l'air, le joueur ne contrôle plus la voiture
@@ -114,12 +119,43 @@ public class CarController : MonoBehaviour
         steerInput = Mathf.Clamp(steerInput, -1f, 1f);
     }
 
-    void CheckGround()
+    // Il n'y a pas de collider sous les roues : la voiture est portée par 4 ressorts.
+    // Comme rien ne frotte sur la route, elle n'accroche pas entre deux blocs.
+    void ApplySuspension()
     {
-        // Petit rayon vers le bas, qui ignore les triggers
-        Vector3 start = transform.position + transform.up * 0.5f;
-        isGrounded = Physics.Raycast(start, -transform.up, 1f,
-            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        isGrounded = false;     // redevient vrai si au moins une roue touche le sol
+
+        ApplySpring(wheelFrontLeft);
+        ApplySpring(wheelFrontRight);
+        ApplySpring(wheelRearLeft);
+        ApplySpring(wheelRearRight);
+    }
+
+    void ApplySpring(Transform wheel)
+    {
+        // Rayon vers le bas, qui part au-dessus de la roue et ignore les triggers
+        float startHeight = 0.6f;
+        Vector3 start = wheel.position + transform.up * startHeight;
+        float rayLength = startHeight + wheelRadius + springLength;
+        RaycastHit hit;
+
+        if (Physics.Raycast(start, -transform.up, out hit, rayLength,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            isGrounded = true;
+
+            // Plus le sol est proche, plus le ressort est écrasé et pousse fort
+            float compression = rayLength - hit.distance;
+            float upSpeed = Vector3.Dot(rb.GetPointVelocity(start), transform.up);
+            float force = compression * springForce - upSpeed * springDamping;
+
+            // Un ressort pousse, mais ne tire jamais la voiture vers le sol.
+            // Chaque roue porte un quart de la masse.
+            if (force > 0f)
+            {
+                rb.AddForceAtPosition(transform.up * force * rb.mass / 4f, start);
+            }
+        }
     }
 
     void Move()
