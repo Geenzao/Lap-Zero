@@ -25,6 +25,7 @@ public class RaceManager : MonoBehaviour
     public int nextCheckpoint;      // numéro du prochain checkpoint à franchir
     public float raceTime;
     public float bestTime;          // 0 = pas encore de record
+    public bool newRecord;
 
     private ResettableObstacle[] obstacles;
 
@@ -42,6 +43,9 @@ public class RaceManager : MonoBehaviour
 
     void Update()
     {
+        // En pause, on ignore les touches de la course
+        if (Time.timeScale == 0f) return;
+
         if (state == RaceState.Racing)
         {
             raceTime += Time.deltaTime;
@@ -53,8 +57,7 @@ public class RaceManager : MonoBehaviour
             }
         }
 
-        // On ne peut pas recommencer pendant le décompte
-        if (state != RaceState.Countdown && RestartPressed())
+        if (RestartPressed())
         {
             Restart();
         }
@@ -68,7 +71,6 @@ public class RaceManager : MonoBehaviour
 
         for (countdown = 3; countdown > 0; countdown--)
         {
-            Debug.Log(countdown);
             yield return new WaitForSeconds(1f);
         }
 
@@ -78,18 +80,21 @@ public class RaceManager : MonoBehaviour
     void StartRace()
     {
         raceTime = 0f;
+        newRecord = false;
         nextCheckpoint = 0;
         state = RaceState.Racing;
         car.canDrive = true;
 
         ghostRecorder.StartRecording();
         ghostPlayer.Show();
-        Debug.Log("GO !");
     }
 
     // Recommence tout de suite, sans décompte
     public void Restart()
     {
+        // On ne peut pas recommencer pendant le décompte
+        if (state == RaceState.Countdown) return;
+
         PlaceCarAtStart();
 
         foreach (ResettableObstacle obstacle in obstacles)
@@ -152,7 +157,6 @@ public class RaceManager : MonoBehaviour
         if (checkpoint != checkpoints[nextCheckpoint]) return;
 
         nextCheckpoint++;
-        Debug.Log("Checkpoint " + nextCheckpoint + "/" + checkpoints.Length + " : " + raceTime.ToString("F2") + " s");
 
         // Le dernier checkpoint de la liste est l'arrivée
         if (nextCheckpoint == checkpoints.Length)
@@ -165,13 +169,12 @@ public class RaceManager : MonoBehaviour
     {
         state = RaceState.Finished;
         car.canDrive = false;
-        Debug.Log("Arrivée ! Temps : " + raceTime.ToString("F2") + " s");
         List<GhostFrame> frames = ghostRecorder.StopRecording();
         ghostPlayer.Hide();
 
         if (bestTime == 0f || raceTime < bestTime)
         {
-            Debug.Log("Nouveau record !");
+            newRecord = true;
             SaveRecord(frames);
         }
     }
