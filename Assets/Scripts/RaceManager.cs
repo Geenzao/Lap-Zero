@@ -11,6 +11,7 @@ public class RaceManager : MonoBehaviour
     public CarController car;
     public CameraFollow cameraFollow;
     public Transform startPoint;
+    public float fallHeight = -5f;  // en dessous, la voiture est tombée
 
     [Header("Checkpoints dans l'ordre, l'arrivée en dernier")]
     public Checkpoint[] checkpoints;
@@ -22,8 +23,13 @@ public class RaceManager : MonoBehaviour
     public float raceTime;
     public float bestTime;          // 0 = pas encore de record
 
+    private ResettableObstacle[] obstacles;
+
     void Start()
     {
+        // On cherche tous les obstacles de la scène une seule fois
+        obstacles = FindObjectsByType<ResettableObstacle>(FindObjectsSortMode.None);
+
         PlaceCarAtStart();
         StartCoroutine(CountdownRoutine());
     }
@@ -33,6 +39,11 @@ public class RaceManager : MonoBehaviour
         if (state == RaceState.Racing)
         {
             raceTime += Time.deltaTime;
+
+            if (RespawnPressed() || car.transform.position.y < fallHeight)
+            {
+                Respawn();
+            }
         }
 
         // On ne peut pas recommencer pendant le décompte
@@ -70,12 +81,35 @@ public class RaceManager : MonoBehaviour
     public void Restart()
     {
         PlaceCarAtStart();
+
+        foreach (ResettableObstacle obstacle in obstacles)
+        {
+            obstacle.ResetObstacle();
+        }
+
         StartRace();
     }
 
     void PlaceCarAtStart()
     {
         car.ResetCar(startPoint.position, startPoint.rotation);
+        cameraFollow.ResetCamera();
+    }
+
+    // Retour au dernier checkpoint franchi : le chrono continue
+    void Respawn()
+    {
+        if (nextCheckpoint == 0)
+        {
+            PlaceCarAtStart();
+            return;
+        }
+
+        Checkpoint last = checkpoints[nextCheckpoint - 1];
+        Vector3 position = last.transform.position;
+        position.y = startPoint.position.y;     // au niveau de la route
+
+        car.ResetCar(position, Quaternion.Euler(0f, last.respawnAngle, 0f));
         cameraFollow.ResetCamera();
     }
 
@@ -86,6 +120,16 @@ public class RaceManager : MonoBehaviour
 
         if (keyboard != null && keyboard.rKey.wasPressedThisFrame) return true;
         if (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame) return true;
+        return false;
+    }
+
+    bool RespawnPressed()
+    {
+        Keyboard keyboard = Keyboard.current;
+        Gamepad gamepad = Gamepad.current;
+
+        if (keyboard != null && keyboard.backspaceKey.wasPressedThisFrame) return true;
+        if (gamepad != null && gamepad.buttonEast.wasPressedThisFrame) return true;
         return false;
     }
 

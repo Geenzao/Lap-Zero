@@ -187,6 +187,13 @@ public class CarController : MonoBehaviour
         wheelRearRight.localRotation = Quaternion.Euler(wheelSpin, 0f, 0f);
     }
 
+    // Appelée par une zone de boost. VelocityChange ajoute directement de la vitesse.
+    // La voiture peut dépasser maxSpeed un moment, puis elle ralentit toute seule.
+    public void Boost(float power)
+    {
+        rb.AddForce(transform.forward * power, ForceMode.VelocityChange);
+    }
+
     // Replace la voiture à l'arrêt à un endroit donné
     public void ResetCar(Vector3 position, Quaternion rotation)
     {
