@@ -153,7 +153,8 @@ public class CarController : MonoBehaviour
             // Chaque roue porte un quart de la masse.
             if (force > 0f)
             {
-                rb.AddForceAtPosition(transform.up * force * rb.mass / 4f, start);
+                // Poussée perpendiculaire au sol : à plat, la voiture ne glisse pas toute seule
+                rb.AddForceAtPosition(hit.normal * force * rb.mass / 4f, start);
             }
         }
     }
